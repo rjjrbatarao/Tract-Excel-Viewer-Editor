@@ -39,8 +39,16 @@ await page.getByLabel('New value').fill('Local-only update');
 await page.getByRole('button',{name:'Apply cell update'}).click();
 await page.getByRole('status').filter({hasText:'A15 updated successfully'}).waitFor({timeout:90000});
 page.on('dialog', dialog=>dialog.accept());
+// Force the reported third-party converter failure to exercise the recovery path.
+await page.evaluate(async () => {
+  const entry = await (await fetch('/src/main.tsx')).text();
+  const url = entry.match(/import LuckyExcel from "([^"]+)"/)[1];
+  const { default: LuckyExcel } = await import(url);
+  LuckyExcel.transformExcelToUniver = async () => { throw new TypeError("Cannot read properties of undefined (reading '1')"); };
+});
 await page.locator('input[type=file]').setInputFiles({name:'roundtrip.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:bytes});
 await page.getByRole('status').filter({hasText:'Workbook opened locally'}).waitFor({timeout:90000});
+await page.getByText('Basic preview · formatting may differ').waitFor();
 assert.deepEqual(errors,[]);
 console.log('PASS: example loads, Univer canvas renders, programmatic edits export, formulas preserved, clear works, no browser errors.');
 } finally { await browser.close(); }
