@@ -7,11 +7,18 @@ import LuckyExcel from '@mertdeveci55/univer-import-export';
 import XlsxPopulate from 'xlsx-populate/browser/xlsx-populate-no-encryption.min.js';
 import '@univerjs/preset-sheets-core/lib/index.css';
 import './style.css';
+import { basicSnapshot } from './importFallback';
 
 const MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 async function snapshotOf(blob: Blob, name: string): Promise<IWorkbookData> {
   let snapshot: IWorkbookData | undefined;
-  await LuckyExcel.transformExcelToUniver(new File([blob], name, { type: MIME }), data => { snapshot = data; });
+  try {
+    await LuckyExcel.transformExcelToUniver(new File([blob], name, { type: MIME }), data => { snapshot = data; });
+    if (!snapshot?.sheetOrder?.length) throw new Error('Converter returned no worksheets.');
+  } catch (error) {
+    console.warn('Full-format preview conversion failed; using basic preview.', error);
+    return basicSnapshot(blob, name);
+  }
   if (!snapshot || !snapshot.sheetOrder?.length) throw new Error('No worksheets could be read from this file.');
   snapshot.locale = LocaleType.EN_US;
   return snapshot;
@@ -128,7 +135,7 @@ function App() {
         {drag && <div className="drop-overlay">Drop your .xlsx workbook here</div>}
         <section className="viewer-pane"><div className="file-bar"><span className="file-icon">X</span><div><strong>{name || 'No workbook open'}</strong><small>{book ? `${book.sheets().length} worksheets · ${edits.length} cell updates` : 'Your next great spreadsheet starts here'}</small></div><span className="view-badge">◉ READ-ONLY PREVIEW</span></div>
           {snapshot ? <Viewer snapshot={snapshot}/> : <div className="empty"><div className="empty-art"><span>▦</span><i>.xlsx</i></div><h2>A little clarity, cell by cell.</h2><p>Drag your Excel workbook here, or open a file<br/>to explore every sheet and update its values.</p><button className="primary" disabled={busy} onClick={()=>fileInput.current?.click()}>↑ Choose an Excel file</button><small>.xlsx files up to 25 MB · No upload required</small><div className="or"><span/>or get a feel for the workspace<span/></div><button className="example" onClick={demo} disabled={busy}><span>▤</span><div><strong>Project budget.xlsx</strong><small>Explore a ready-to-use example</small></div><b>↗</b></button></div>}
-          <div className="viewer-footer"><span><i/> {busy ? 'Processing locally…' : snapshot ? 'Ready to explore' : 'Waiting for a workbook'}</span><span>Powered by Univer</span></div></section>
+          <div className="viewer-footer"><span><i/> {busy ? 'Processing locally…' : snapshot ? 'Ready to explore' : 'Waiting for a workbook'}</span><span>{snapshot?.id.startsWith('fallback-') ? 'Basic preview · formatting may differ' : 'Powered by Univer'}</span></div></section>
         <aside><div className="editor-title"><span>⌘</span><h2>Cell editor</h2><span className="mini-pill">PROGRAMMATIC</span></div><p className="aside-intro">Small changes. Precise control.<br/>Update a cell without touching the rest.</p>
           <form onSubmit={apply}><fieldset disabled={!book || busy}><label>Worksheet<select value={sheet} onChange={e=>setSheet(e.target.value)}>{!book && <option>Select a worksheet</option>}{book?.sheets().map((s:any)=><option key={s.name()}>{s.name()}</option>)}</select></label><div className="form-row"><label>Cell address<input value={cell} onChange={e=>setCell(e.target.value)} placeholder="e.g. A1"/></label><label>Value type<select value={kind} onChange={e=>{setKind(e.target.value);if(e.target.value==='boolean')setValue('true');}}><option value="number">Number</option><option value="text">Text</option><option value="boolean">Boolean</option><option value="formula">Formula</option><option value="clear">Clear cell</option></select></label></div><label>New value{kind==='boolean'?<select value={value} onChange={e=>setValue(e.target.value)}><option value="true">true</option><option value="false">false</option></select>:<textarea disabled={!book||busy||kind==='clear'} value={value} onChange={e=>setValue(e.target.value)} placeholder="Enter the new cell value" rows={3}/>}</label><div className="hint">ⓘ {kind==='formula'?'Excel recalculates formulas when opened.':'Formatting is preserved. Only the value changes.'}</div><button className="apply" type="submit">↳ Apply cell update</button></fieldset></form>
           <div className="history"><div className="section-label">SESSION UPDATES <span>{edits.length.toString().padStart(2,'0')}</span></div>{edits.length ? <ul>{edits.slice(0,5).map((edit,i)=><li key={i}><span>✓</span>{edit}</li>)}</ul> : <p>Your cell updates will appear here.<br/>Every change stays in this session.</p>}</div><div className="download-box"><button onClick={download} disabled={!book||busy}>↓ Download .xlsx</button><p>Save a new copy. Keep your original.</p></div>

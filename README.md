@@ -81,3 +81,7 @@ The smoke test uses Playwright with the npm-packaged `@sparticuz/chromium` binar
 - https://docs.univer.ai/guides/sheets/getting-started/integrations/react
 - https://github.com/dtjohnson/xlsx-populate
 - https://www.npmjs.com/package/@mertdeveci55/univer-import-export
+
+### Import recovery
+
+If the community converter rejects a workbook (including its `undefined (reading '1')` parsing error), import retries with a SheetJS values/formulas/merged-cells preview. A **Basic preview · formatting may differ** label identifies this mode. Export still comes from the original xlsx-populate workbook, not the reduced preview. The smoke test forces the converter exception to verify recovery. This fallback cannot recover files that xlsx-populate itself cannot open; a representative sanitized workbook is needed to diagnose those cases.
